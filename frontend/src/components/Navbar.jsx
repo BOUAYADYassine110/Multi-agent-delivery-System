@@ -23,7 +23,9 @@ export default function Navbar() {
   }
 
   const navItems = isDriver ? [
-    { to: '/driver/dashboard', icon: Truck, label: 'My Deliveries' }
+    { to: '/driver/dashboard', icon: Activity, label: 'Dashboard' },
+    { to: '/driver/deliveries', icon: Truck, label: 'My Deliveries' },
+    { to: '/driver/pending', icon: Package, label: 'Pending Orders' }
   ] : [
     { to: '/dashboard', icon: Package, label: 'Dashboard' },
     { to: '/create', icon: Plus, label: 'New Order' },

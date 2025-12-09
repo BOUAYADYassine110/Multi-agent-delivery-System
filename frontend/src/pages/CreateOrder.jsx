@@ -43,15 +43,32 @@ export default function CreateOrder() {
     onSuccess: (response) => {
       alert(`Order created! Tracking: ${response.data.tracking_number}`)
       navigate('/dashboard')
+    },
+    onError: (error) => {
+      const message = error.message || 'Failed to create order'
+      alert(message)
     }
   })
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    
     if (!formData.sender_lat || !formData.receiver_lat) {
       alert('Please select locations on the map for both sender and receiver')
       return
     }
+    
+    if (parseFloat(formData.weight) <= 0) {
+      alert('Weight must be greater than 0')
+      return
+    }
+    
+    const dims = formData.dimensions
+    if (parseFloat(dims.length) <= 0 || parseFloat(dims.width) <= 0 || parseFloat(dims.height) <= 0) {
+      alert('All dimensions must be greater than 0')
+      return
+    }
+    
     createMutation.mutate({
       ...formData,
       weight: parseFloat(formData.weight),

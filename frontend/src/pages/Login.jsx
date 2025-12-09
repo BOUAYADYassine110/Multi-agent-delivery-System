@@ -12,24 +12,24 @@ export default function Login() {
     setLoading(true)
 
     try {
-      const response = await fetch('http://localhost:8000/api/auth/login', {
+      const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       })
 
+      const data = await response.json()
+
       if (response.ok) {
-        const data = await response.json()
         localStorage.setItem('token', data.access_token)
         localStorage.setItem('user', JSON.stringify(data.user))
         navigate('/dashboard')
       } else {
-        const error = await response.json().catch(() => ({}))
-        alert(error.detail || 'Invalid credentials')
+        alert(data.detail || 'Invalid credentials')
       }
     } catch (error) {
       console.error('Login error:', error)
-      alert('Login failed: ' + error.message)
+      alert('Connection failed. Please check if the server is running.')
     } finally {
       setLoading(false)
     }

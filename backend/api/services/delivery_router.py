@@ -74,11 +74,17 @@ class DeliveryRouter:
         print(f"Routing order {order_data.get('tracking_number')} to {delivery_type} workflow")
         
         if delivery_type == "intra_city":
-            from backend.api.services.intra_city_workflow import IntraCityWorkflow
-            workflow = IntraCityWorkflow()
-            result = await workflow.process_new_order(order_data)
-            print(f"Intra-city workflow completed: {result.get('status')}")
-            return result
+            try:
+                from api.services.intra_city_workflow import IntraCityWorkflow
+                workflow = IntraCityWorkflow()
+                result = await workflow.process_new_order(order_data)
+                print(f"Intra-city workflow completed: {result.get('status')}")
+                return result
+            except Exception as e:
+                print(f"Agent workflow error: {e}")
+                import traceback
+                traceback.print_exc()
+                return {"status": "error", "message": str(e)}
         else:
             print(f"Inter-city workflow not yet implemented")
             return {

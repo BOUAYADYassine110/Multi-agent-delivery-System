@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from 'react-query'
 import Navbar from './components/Navbar'
+import ErrorBoundary from './components/ErrorBoundary'
 import Welcome from './pages/Welcome'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -10,8 +11,25 @@ import TrackOrder from './pages/TrackOrder'
 import AgentMonitor from './pages/AgentMonitor'
 import DriverDashboard from './pages/DriverDashboard'
 import DriverLogin from './pages/DriverLogin'
+import DriverPending from './pages/DriverPending'
+import DriverDeliveries from './pages/DriverDeliveries'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+      onError: (error) => {
+        console.error('Query error:', error)
+      }
+    },
+    mutations: {
+      onError: (error) => {
+        console.error('Mutation error:', error)
+      }
+    }
+  }
+})
 
 function ProtectedRoute({ children }) {
   const token = localStorage.getItem('token')
@@ -27,14 +45,15 @@ function App() {
   const isAuthenticated = !!localStorage.getItem('token') || !!localStorage.getItem('driver_token')
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <Router>
-        <div className="min-h-screen bg-gray-50">
-          {isAuthenticated && <Navbar />}
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <Router>
+          <div className="min-h-screen bg-gray-50">
+            {isAuthenticated && <Navbar />}
 
-          <main className={isAuthenticated ? "" : ""}>
-            <div className={isAuthenticated ? "max-w-7xl mx-auto px-4 py-8" : ""}>
-              <Routes>
+            <main className={isAuthenticated ? "" : ""}>
+              <div className={isAuthenticated ? "max-w-7xl mx-auto px-4 py-8" : ""}>
+                <Routes>
                 <Route path="/" element={<Welcome />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
@@ -44,12 +63,15 @@ function App() {
                 <Route path="/agents" element={<ProtectedRoute><AgentMonitor /></ProtectedRoute>} />
                 <Route path="/driver/login" element={<DriverLogin />} />
                 <Route path="/driver/dashboard" element={<DriverProtectedRoute><DriverDashboard /></DriverProtectedRoute>} />
-              </Routes>
-            </div>
-          </main>
-        </div>
-      </Router>
-    </QueryClientProvider>
+                <Route path="/driver/pending" element={<DriverProtectedRoute><DriverPending /></DriverProtectedRoute>} />
+                <Route path="/driver/deliveries" element={<DriverProtectedRoute><DriverDeliveries /></DriverProtectedRoute>} />
+                </Routes>
+              </div>
+            </main>
+          </div>
+        </Router>
+      </QueryClientProvider>
+    </ErrorBoundary>
   )
 }
 

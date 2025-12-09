@@ -72,11 +72,13 @@ Frontend runs on **http://localhost:3000**
 ### User Account
 - **Username**: `testuser`
 - **Password**: `test123`
+- Run: `python backend/create_test_user.py`
 
 ### Driver Accounts
 - **Email**: `driver1@delivery.com` | **Password**: `driver123`
 - **Email**: `driver2@delivery.com` | **Password**: `driver123`
 - **Email**: `driver3@delivery.com` | **Password**: `driver123`
+- Run: `python backend/create_test_drivers.py`
 
 ## 🤖 AI Agents (6 Consolidated)
 

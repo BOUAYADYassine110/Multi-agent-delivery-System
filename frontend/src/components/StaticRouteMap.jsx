@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-export default function StaticRouteMap({ pickup, delivery, routeGeometry }) {
+export default function StaticRouteMap({ pickup, delivery, routeGeometry, driverPosition, driverStart, pickupRoute }) {
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
+  const driverMarkerRef = useRef(null)
 
   useEffect(() => {
     if (!mapRef.current || !window.L || !pickup?.lat || !delivery?.lat) return
@@ -64,6 +65,29 @@ export default function StaticRouteMap({ pickup, delivery, routeGeometry }) {
       }).addTo(map)
     }
 
+    const driverIcon = L.divIcon({
+      html: '<div style="background: #f97316; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); animation: pulse 2s infinite;"><svg width="18" height="18" fill="white" viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2z"/></svg></div>',
+      className: '',
+      iconSize: [36, 36],
+      iconAnchor: [18, 36]
+    })
+
+    const startLat = driverStart?.lat || pickup.lat
+    const startLng = driverStart?.lng || pickup.lng
+    const driverMarker = L.marker([startLat, startLng], { icon: driverIcon }).addTo(map)
+    driverMarkerRef.current = driverMarker
+    
+    if (pickupRoute && pickupRoute.length > 0) {
+      const pickupRoutePoints = pickupRoute.map(coord => [coord[1], coord[0]])
+      L.polyline(pickupRoutePoints, {
+        color: '#f97316',
+        weight: 3,
+        opacity: 0.6,
+        dashArray: '5, 10',
+        lineJoin: 'round'
+      }).addTo(map)
+    }
+
     const bounds = L.latLngBounds([[pickup.lat, pickup.lng], [delivery.lat, delivery.lng]])
     map.fitBounds(bounds, { padding: [50, 50] })
 
@@ -73,7 +97,13 @@ export default function StaticRouteMap({ pickup, delivery, routeGeometry }) {
         mapInstanceRef.current = null
       }
     }
-  }, []) // Empty deps - only create once
+  }, [])
+
+  useEffect(() => {
+    if (driverMarkerRef.current && driverPosition) {
+      driverMarkerRef.current.setLatLng([driverPosition.lat, driverPosition.lng])
+    }
+  }, [driverPosition])
 
   if (!pickup || !delivery || !pickup.lat || !delivery.lat) {
     return (
@@ -94,6 +124,10 @@ export default function StaticRouteMap({ pickup, delivery, routeGeometry }) {
         <div className="flex items-center gap-2 text-sm">
           <div className="w-4 h-4 bg-green-500 rounded-full"></div>
           <span className="font-medium">Delivery</span>
+        </div>
+        <div className="flex items-center gap-2 text-sm">
+          <div className="w-4 h-4 bg-orange-500 rounded-full"></div>
+          <span className="font-medium">Driver</span>
         </div>
       </div>
     </div>

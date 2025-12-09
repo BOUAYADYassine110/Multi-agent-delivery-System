@@ -73,6 +73,8 @@ class DataLogger:
                                  receiver_lat: float, receiver_lng: float):
         """Log OSRM API call and response"""
         import httpx
+        import logging
+        logger = logging.getLogger(__name__)
         start_time = time.time()
         
         try:
@@ -81,7 +83,7 @@ class DataLogger:
                 response = await client.get(
                     url,
                     params={"overview": "full", "geometries": "geojson"},
-                    timeout=3.0
+                    timeout=5.0
                 )
                 response_time = time.time() - start_time
                 
@@ -96,15 +98,24 @@ class DataLogger:
                         status_code=response.status_code
                     )
                 
-                return response.json() if response.status_code == 200 else None
+                if response.status_code == 200:
+                    return response.json()
+                else:
+                    logger.warning(f"OSRM API returned status {response.status_code}")
+                    return None
+        except httpx.TimeoutException:
+            logger.error("OSRM API timeout")
+            return None
         except Exception as e:
-            print(f"Route API logging error: {e}")
+            logger.error(f"Route API error: {e}")
             return None
     
     @staticmethod
     async def log_weather_api_call(order_id: str, lat: float, lng: float):
         """Log weather API call and response"""
         import httpx
+        import logging
+        logger = logging.getLogger(__name__)
         start_time = time.time()
         
         try:
@@ -117,7 +128,7 @@ class DataLogger:
                         "longitude": lng,
                         "current": "temperature_2m,weather_code,wind_speed_10m"
                     },
-                    timeout=3.0
+                    timeout=5.0
                 )
                 response_time = time.time() - start_time
                 
@@ -131,9 +142,16 @@ class DataLogger:
                     status_code=response.status_code
                 )
                 
-                return response.json() if response.status_code == 200 else None
+                if response.status_code == 200:
+                    return response.json()
+                else:
+                    logger.warning(f"Weather API returned status {response.status_code}")
+                    return None
+        except httpx.TimeoutException:
+            logger.error("Weather API timeout")
+            return None
         except Exception as e:
-            print(f"Weather API logging error: {e}")
+            logger.error(f"Weather API error: {e}")
             return None
     
     @staticmethod

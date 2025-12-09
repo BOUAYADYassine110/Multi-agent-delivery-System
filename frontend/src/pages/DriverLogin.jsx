@@ -12,7 +12,7 @@ export default function DriverLogin() {
     setLoading(true)
 
     try {
-      const response = await fetch('http://localhost:8000/api/driver/login', {
+      const response = await fetch('/api/driver/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)

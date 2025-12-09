@@ -2,11 +2,14 @@ from fastapi import APIRouter, HTTPException
 from typing import List
 import random
 import string
+import logging
 
 from api.models.order import Order
 from api.models.tracking import TrackingEvent
 from api.schemas.order import OrderCreate, OrderResponse
+from core.exceptions import OrderNotFoundException, ExternalAPIException, DatabaseException
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 def generate_tracking_number():
@@ -130,16 +133,55 @@ async def create_order(order: OrderCreate):
                 print(f"Agent workflow error: {e}")
         
         asyncio.create_task(process_in_background())
+        
+        async def auto_assign_driver():
+            try:
+                import random
+                import httpx
+                from api.services.delivery_simulator import DeliverySimulator
+                
+                await asyncio.sleep(2)
+                
+                CASABLANCA_BOUNDS = {'lat_min': 33.52, 'lat_max': 33.62, 'lng_min': -7.70, 'lng_max': -7.50}
+                driver_lat = random.uniform(CASABLANCA_BOUNDS['lat_min'], CASABLANCA_BOUNDS['lat_max'])
+                driver_lng = random.uniform(CASABLANCA_BOUNDS['lng_min'], CASABLANCA_BOUNDS['lng_max'])
+                
+                try:
+                    async with httpx.AsyncClient(timeout=5.0) as client:
+                        osrm_url = f"http://router.project-osrm.org/route/v1/driving/{driver_lng},{driver_lat};{db_order.sender_lng},{db_order.sender_lat}?overview=full&geometries=geojson"
+                        response = await client.get(osrm_url)
+                        if response.status_code == 200:
+                            data = response.json()
+                            if data.get('routes'):
+                                db_order.pickup_route_geometry = data['routes'][0]['geometry']['coordinates']
+                except:
+                    pass
+                
+                db_order.status = "picked_up"
+                db_order.courier_start_lat = driver_lat
+                db_order.courier_start_lng = driver_lng
+                db_order.assigned_courier_id = "auto_assigned"
+                db_order.current_lat = driver_lat
+                db_order.current_lng = driver_lng
+                await db_order.save()
+                
+                await DeliverySimulator.start_delivery_simulation(str(db_order.id))
+                print(f"Driver auto-assigned and started for {db_order.tracking_number}")
+            except Exception as e:
+                print(f"Auto-assign error: {e}")
+        
+        asyncio.create_task(auto_assign_driver())
         print(f"Order created: {db_order.tracking_number} - Type: {delivery_info.get('type')}")
         print(f"Route: {delivery_info.get('sender_city')} -> {delivery_info.get('receiver_city')}")
         print(f"AI agents processing in background...")
+        print(f"Driver will be auto-assigned in 2 seconds...")
         
         return {**db_order.dict(), "id": str(db_order.id)}
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Order creation error: {e}")
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Order creation failed: {e}", exc_info=True)
+        raise DatabaseException("order creation", str(e))
 
 @router.get("/")
 async def get_orders(skip: int = 0, limit: int = 100):
@@ -147,19 +189,31 @@ async def get_orders(skip: int = 0, limit: int = 100):
         orders = await Order.find_all().sort(-Order.created_at).skip(skip).limit(limit).to_list()
         return [{**order.dict(), "id": str(order.id)} for order in orders]
     except Exception as e:
-        print(f"Error fetching orders: {e}")
-        return []
+        logger.error(f"Failed to fetch orders: {e}")
+        raise DatabaseException("fetch orders", str(e))
 
 @router.get("/{order_id}")
 async def get_order(order_id: str):
-    order = await Order.get(order_id)
-    if not order:
-        raise HTTPException(status_code=404, detail="Order not found")
-    return {**order.dict(), "id": str(order.id)}
+    try:
+        order = await Order.get(order_id)
+        if not order:
+            raise OrderNotFoundException(order_id)
+        return {**order.dict(), "id": str(order.id)}
+    except OrderNotFoundException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to get order {order_id}: {e}")
+        raise DatabaseException("get order", str(e))
 
 @router.get("/tracking/{tracking_number}")
 async def get_order_by_tracking(tracking_number: str):
-    order = await Order.find_one(Order.tracking_number == tracking_number)
-    if not order:
-        raise HTTPException(status_code=404, detail="Order not found")
-    return {**order.dict(), "id": str(order.id)}
+    try:
+        order = await Order.find_one(Order.tracking_number == tracking_number)
+        if not order:
+            raise HTTPException(status_code=404, detail=f"Order with tracking number {tracking_number} not found")
+        return {**order.dict(), "id": str(order.id)}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to track order {tracking_number}: {e}")
+        raise DatabaseException("track order", str(e))

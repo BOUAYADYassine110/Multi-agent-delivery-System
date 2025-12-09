@@ -1,11 +1,20 @@
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
 from core.database import connect_db, close_db
 from api.routes import orders, tracking, pricing, agents, auth, delivery, courier, analytics, driver_auth
 from core.websocket import manager
+from core.error_handler import validation_exception_handler, general_exception_handler
 import asyncio
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Multi-Agent Delivery System")
+
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
+app.add_exception_handler(Exception, general_exception_handler)
 
 app.add_middleware(
     CORSMiddleware,
@@ -19,11 +28,12 @@ app.add_middleware(
 async def startup_event():
     try:
         await connect_db()
-        print("[OK] Connected to MongoDB")
+        logger.info("✓ Connected to MongoDB")
     except Exception as e:
-        print(f"[ERROR] MongoDB connection failed: {e}")
-        print("[INFO] Install MongoDB: choco install mongodb")
-        print("[INFO] Start MongoDB: net start MongoDB")
+        logger.error(f"✗ MongoDB connection failed: {e}")
+        logger.info("Install MongoDB: choco install mongodb")
+        logger.info("Start MongoDB: net start MongoDB")
+        raise
 
 @app.on_event("shutdown")
 async def shutdown_event():

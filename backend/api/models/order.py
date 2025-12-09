@@ -27,6 +27,10 @@ class Order(Document):
     route_geometry: Optional[List] = None
     route_duration: Optional[float] = None
     route_distance: Optional[float] = None
+    assigned_courier_id: Optional[str] = None
+    courier_start_lat: Optional[float] = None
+    courier_start_lng: Optional[float] = None
+    pickup_route_geometry: Optional[List] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     
